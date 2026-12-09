@@ -28,13 +28,15 @@ CREATE TABLE IF NOT EXISTS public.tasks (
 CREATE INDEX IF NOT EXISTS idx_tasks_assigned_to ON public.tasks(assigned_to);
 CREATE INDEX IF NOT EXISTS idx_tasks_assigned_by ON public.tasks(assigned_by);
 
--- If using a publishable/anon key on the backend, keep RLS disabled.
--- Recommended for production: switch backend env to SUPABASE_SERVICE_ROLE_KEY (secret key)
--- and then run:
---   ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
---   ALTER TABLE public.tasks ENABLE ROW LEVEL SECURITY;
+-- If using a publishable/anon key on the backend, disable RLS AND grant table permissions to anon/authenticated.
+-- Recommended for production: switch backend env to SUPABASE_SERVICE_ROLE_KEY (secret key),
+-- revoke anon/authenticated grants, and enable RLS on both tables.
 ALTER TABLE public.users DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tasks DISABLE ROW LEVEL SECURITY;
+
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.users TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.tasks TO anon, authenticated;
 
 -- Optional starter accounts:
 -- Admin: joshwa@gmail.com / admin123
