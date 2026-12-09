@@ -1,11 +1,12 @@
 const User = require("../models/user");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+
 exports.getCurrentUser = async (req, res) => {
   return res.status(200).json({
     success: true,
     user: {
-      id: req.user._id,
+      id: req.user.id,
       name: req.user.name,
       email: req.user.email,
       role: req.user.role,
@@ -23,16 +24,12 @@ exports.updateCurrentUser = async (req, res) => {
       });
     }
 
-    const user = await User.findByIdAndUpdate(
-      req.user._id,
-      { name },
-      { new: true, runValidators: true },
-    ).select("-password");
+    const user = await User.updateNameById(req.user.id, name);
 
     return res.status(200).json({
       success: true,
       user: {
-        id: user._id,
+        id: user.id,
         name: user.name,
         email: user.email,
         role: user.role,
@@ -48,7 +45,6 @@ exports.updateCurrentUser = async (req, res) => {
 
 exports.loginFunction = async (req, res) => {
   try {
-    console.log("=>(HELLO)<=");
     const { email, password } = req.body;
     if (!email || !password) {
       return res.status(400).json({
@@ -56,7 +52,8 @@ exports.loginFunction = async (req, res) => {
         message: "Please provide all the details",
       });
     }
-    const checkUser = await User.findOne({ email: email });
+
+    const checkUser = await User.findByEmail(email.trim());
     if (!checkUser) {
       return res.status(404).json({
         success: false,
@@ -75,33 +72,39 @@ exports.loginFunction = async (req, res) => {
         message: "Invalid email or password",
       });
     }
-    const token = jwt.sign({ id: checkUser._id }, process.env.JWT_SECRET, {
+
+    const token = jwt.sign({ id: checkUser.id }, process.env.JWT_SECRET, {
       expiresIn: "1h",
     });
+    const isHttps =
+      req.secure || req.headers["x-forwarded-proto"] === "https";
+
     res.cookie("pulseworks_token", token, {
       httpOnly: true,
       maxAge: 3600000,
-      secure: false,
+      secure: isHttps,
       sameSite: "lax",
     });
+
     return res.status(200).json({
       success: true,
       message: "User logged in successfully",
       user: {
-        id: checkUser._id,
+        id: checkUser.id,
         name: checkUser.name,
         email: checkUser.email,
         role: checkUser.role,
       },
-      token: token,
+      token,
     });
   } catch (err) {
-    return res.status(404).json({
+    return res.status(500).json({
       success: false,
       message: err.message,
     });
   }
 };
+
 exports.logoutFunction = async (req, res) => {
   try {
     res.clearCookie("pulseworks_token");
@@ -110,7 +113,7 @@ exports.logoutFunction = async (req, res) => {
       message: "User logged out successfully",
     });
   } catch (err) {
-    return res.status(404).json({
+    return res.status(500).json({
       success: false,
       message: err.message,
     });

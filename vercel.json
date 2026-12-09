@@ -1,0 +1,18 @@
+{
+  "services": {
+    "frontend": {
+      "root": "sri-eshwar-final-project-frontend-2026",
+      "rewrites": [
+        { "source": "/(.*)", "destination": "/index.html" }
+      ]
+    },
+    "backend": {
+      "root": "sri-eshwar-final-project-2026",
+      "entrypoint": "index.js"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
+  ]
+}

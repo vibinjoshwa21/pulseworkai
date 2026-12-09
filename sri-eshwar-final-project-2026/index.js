@@ -1,13 +1,16 @@
+const path = require("path");
 const express = require("express");
-const app = express();
-const data = require("./db/db");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
+require("dotenv").config({ path: path.join(__dirname, ".env") });
+
+const data = require("./db/db");
 const authRoutes = require("./routes/auth");
 const taskRoutes = require("./routes/task");
 const userRoutes = require("./routes/user");
-const cookieParser = require("cookie-parser");
 
-require("dotenv").config();
+const app = express();
+
 data.connect();
 app.use(cookieParser());
 app.use(express.json());
@@ -18,9 +21,18 @@ app.use(
     credentials: true,
   }),
 );
+
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/task", taskRoutes);
 app.use("/api/v1/user", userRoutes);
+
+app.get("/api/health", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "The data is running properly",
+  });
+});
+
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
@@ -28,6 +40,11 @@ app.get("/", (req, res) => {
   });
 });
 
-app.listen(process.env.port, async () => {
-  console.log(`APP is running ${process.env.port}`);
-});
+if (require.main === module) {
+  const port = process.env.PORT || process.env.port || 20000;
+  app.listen(port, () => {
+    console.log(`APP is running ${port}`);
+  });
+}
+
+module.exports = app;

@@ -1,25 +1,21 @@
 const User = require("../models/user");
 const Task = require("../models/tasks");
 
-const getTaskFilter = (user) =>
-  user.role === "admin"
-    ? { assignedBy: user._id }
-    : { assignedTo: user._id };
-
 exports.createTask = async (req, res) => {
   try {
-    let checkUserDetails = req.user;
     const taskName = req.body.taskName || req.body.title;
     const taskDescription = req.body.taskDescription || req.body.description;
     const priority = req.body.priority;
     const assignTo = req.body.assignTo || req.body.assignedTo;
+
     if (!taskName || !taskDescription || !priority || !assignTo) {
       return res.status(400).json({
         success: false,
         message: "Please provide all the required fields",
       });
     }
-    const checkUser = await User.findOne({ _id: assignTo });
+
+    const checkUser = await User.findById(assignTo);
     if (!checkUser) {
       return res.status(404).json({
         success: false,
@@ -32,39 +28,39 @@ exports.createTask = async (req, res) => {
         message: "User is inactive",
       });
     }
-    const createTask = await Task.create({
+
+    const createdTask = await Task.createTask({
       title: taskName,
       description: taskDescription,
-      priority: priority,
+      priority,
       assignedTo: assignTo,
-      assignedBy: checkUserDetails._id,
+      assignedBy: req.user.id,
     });
+
     return res.status(200).json({
       success: true,
       message: "Task created successfully",
-      data: createTask,
+      data: createdTask,
     });
   } catch (err) {
-    return res.status(404).json({
+    return res.status(500).json({
       success: false,
       message: err.message,
     });
   }
 };
+
 exports.getTask = async (req, res) => {
   try {
-    const getAllTasks = await Task.find(getTaskFilter(req.user)).populate(
-      "assignedTo",
-      "name email",
-    );
+    const tasks = await Task.findTasks({ user: req.user });
     return res.status(200).json({
       success: true,
-      data: getAllTasks,
-      totalTasks: getAllTasks.length,
+      data: tasks,
+      totalTasks: tasks.length,
       message: "Tasks fetched successfully",
     });
   } catch (err) {
-    return res.status(404).json({
+    return res.status(500).json({
       success: false,
       message: err.message,
     });
@@ -73,11 +69,7 @@ exports.getTask = async (req, res) => {
 
 exports.getRecentTasks = async (req, res) => {
   try {
-    const recentTasks = await Task.find(getTaskFilter(req.user))
-      .sort({ _id: -1 })
-      .limit(5)
-      .populate("assignedTo", "name email");
-
+    const recentTasks = await Task.findTasks({ user: req.user, limit: 5 });
     return res.status(200).json({
       success: true,
       data: recentTasks,
@@ -110,10 +102,7 @@ exports.getTaskByStatus = async (req, res) => {
       });
     }
 
-    const tasks = await Task.find({
-      ...getTaskFilter(req.user),
-      status,
-    }).populate("assignedTo", "name email");
+    const tasks = await Task.findTasks({ user: req.user, status });
 
     return res.status(200).json({
       success: true,
@@ -147,18 +136,17 @@ exports.updateTaskStatus = async (req, res) => {
         message: "Task not found",
       });
     }
-    if (String(task.assignedTo) !== String(req.user._id)) {
+    if (String(task.assignedTo) !== String(req.user.id)) {
       return res.status(403).json({
         success: false,
         message: "You can only update tasks assigned to you",
       });
     }
 
-    task.status = status;
-    await task.save();
+    const updatedTask = await Task.updateStatus(req.params.id, status);
     return res.status(200).json({
       success: true,
-      data: task,
+      data: updatedTask,
       message: "Task status updated successfully",
     });
   } catch (err) {
@@ -171,14 +159,16 @@ exports.updateTaskStatus = async (req, res) => {
 
 exports.deleteTask = async (req, res) => {
   try {
-    console.log("Check function");
     const { id } = req.body;
+    if (!id) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide task id",
+      });
+    }
 
-    const deleteTask = await Task.findOneAndDelete({
-      _id: id,
-      assignedBy: req.user._id,
-    });
-    if (!deleteTask) {
+    const deletedTask = await Task.deleteByIdAndAssigner(id, req.user.id);
+    if (!deletedTask) {
       return res.status(404).json({
         success: false,
         message: "Task not found",
@@ -189,7 +179,7 @@ exports.deleteTask = async (req, res) => {
       message: "Task deleted successfully",
     });
   } catch (err) {
-    return res.status(404).json({
+    return res.status(500).json({
       success: false,
       message: err.message,
     });
@@ -198,30 +188,14 @@ exports.deleteTask = async (req, res) => {
 
 exports.getAllTaskStats = async (req, res) => {
   try {
-    const filter = getTaskFilter(req.user);
-    const [
-      totalTasks,
-      totalPendingTasks,
-      totalInProgressTasks,
-      totalCompletedTasks,
-    ] = await Promise.all([
-      Task.countDocuments(filter),
-      Task.countDocuments({ ...filter, status: "pending" }),
-      Task.countDocuments({ ...filter, status: "in-progress" }),
-      Task.countDocuments({ ...filter, status: "completed" }),
-    ]);
+    const stats = await Task.getStats(req.user);
     return res.status(200).json({
       success: true,
-      data: {
-        totalTasks,
-        totalPendingTasks,
-        totalInProgressTasks,
-        totalCompletedTasks,
-      },
+      data: stats,
       message: "Task stats fetched successfully",
     });
   } catch (err) {
-    return res.status(404).json({
+    return res.status(500).json({
       success: false,
       message: err.message,
     });

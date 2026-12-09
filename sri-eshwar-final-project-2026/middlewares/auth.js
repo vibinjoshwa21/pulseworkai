@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/user");
+
 exports.auth = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -14,14 +15,14 @@ exports.auth = async (req, res, next) => {
         message: "Unauthorized access",
       });
     }
-    const p = jwt.verify(token, process.env.JWT_SECRET);
-    if (!p) {
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    if (!payload) {
       return res.status(401).json({
         success: false,
         message: "Unauthorized access",
       });
     }
-    const user = await User.findById(p.id).select("-password");
+    const user = await User.findById(payload.id);
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -37,7 +38,6 @@ exports.auth = async (req, res, next) => {
     req.user = user;
     next();
   } catch (err) {
-    console.log("=>(HELLO)<=", err);
     return res.status(401).json({
       success: false,
       message: err.message,
@@ -55,7 +55,7 @@ exports.authAdmin = async (req, res, next) => {
     }
     next();
   } catch (err) {
-    return res.status(404).json({
+    return res.status(500).json({
       success: false,
       message: err.message,
     });
@@ -72,7 +72,7 @@ exports.authUsers = async (req, res, next) => {
     }
     next();
   } catch (err) {
-    return res.status(404).json({
+    return res.status(500).json({
       success: false,
       message: err.message,
     });
